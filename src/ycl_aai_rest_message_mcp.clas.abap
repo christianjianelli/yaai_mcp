@@ -90,47 +90,59 @@ CLASS ycl_aai_rest_message_mcp IMPLEMENTATION.
 
     DATA(l_language) = to_upper( condense( i_o_request->get_form_field( name = 'language' ) ) ).
 
-    CALL FUNCTION 'CONVERSION_EXIT_ISOLA_INPUT'
-      EXPORTING
-        input            = l_language
-      IMPORTING
-        output           = l_spras
-      EXCEPTIONS
-        unknown_language = 1
-        OTHERS           = 2.
+    IF l_language IS NOT INITIAL.
 
-    IF sy-subrc <> 0.
-
-      l_response = |Unknown language { l_language }.|.
-
-      i_o_response->set_content_type( content_type = 'text/plain' ).
-
-      i_o_response->set_cdata(
+      CALL FUNCTION 'CONVERSION_EXIT_ISOLA_INPUT'
         EXPORTING
-          data = l_response
-      ).
+          input            = l_language
+        IMPORTING
+          output           = l_spras
+        EXCEPTIONS
+          unknown_language = 1
+          OTHERS           = 2.
 
-      RETURN.
+      IF sy-subrc <> 0.
+
+        l_response = |Unknown language { l_language }.|.
+
+        i_o_response->set_content_type( content_type = 'text/plain' ).
+
+        i_o_response->set_cdata(
+          EXPORTING
+            data = l_response
+        ).
+
+        RETURN.
+
+      ENDIF.
 
     ENDIF.
 
-    SELECT SINGLE arbgb, masterlang
-      FROM t100a
-      WHERE arbgb = @l_message_class
-      INTO @DATA(ls_t100a).
+    IF l_spras IS INITIAL.
 
-    IF sy-subrc <> 0.
+      SELECT SINGLE arbgb, masterlang
+        FROM t100a
+        WHERE arbgb = @l_message_class
+        INTO @DATA(ls_t100a).
 
-      l_response = |Message class { l_message_class } not found.|.
+      IF sy-subrc = 0.
 
-      i_o_response->set_content_type( content_type = 'text/plain' ).
+        l_spras = ls_t100a-masterlang.
 
-      i_o_response->set_cdata(
-        EXPORTING
-          data = l_response
-      ).
+      ELSE.
 
-      RETURN.
+        l_response = |Message class { l_message_class } not found.|.
+
+        i_o_response->set_content_type( content_type = 'text/plain' ).
+
+        i_o_response->set_cdata(
+          EXPORTING
+            data = l_response
+        ).
+
+        RETURN.
+
+      ENDIF.
 
     ENDIF.
 
@@ -149,16 +161,9 @@ CLASS ycl_aai_rest_message_mcp IMPLEMENTATION.
 
     ENDIF.
 
-    IF l_spras = ls_t100a-masterlang.
-
-      l_response = NEW ycl_aai_fc_message_class_tools( )->read_message( i_message_class     = CONV #( l_message_class )
-                                                                        i_message_number    = CONV #( l_message_number ) ).
-    ELSE.
-
-      l_response = NEW ycl_aai_fc_message_class_tools( )->read_message( i_message_class     = CONV #( l_message_class )
-                                                                        i_message_number    = CONV #( l_message_number )
-                                                                        i_language          = l_spras ).
-    ENDIF.
+    l_response = NEW ycl_aai_fc_message_class_tools( )->read_message( i_message_class = CONV #( l_message_class )
+                                                                      i_message_number = CONV #( l_message_number )
+                                                                      i_language = l_spras ).
 
     i_o_response->set_content_type( content_type = 'text/plain' ).
 

@@ -91,6 +91,10 @@ CLASS ycl_aai_rest_cds_mcp IMPLEMENTATION.
 
     DATA(l_name) = to_upper( condense( i_o_request->get_form_field( name = 'name' ) ) ).
 
+    DATA(l_package) = to_upper( condense( i_o_request->get_form_field( name = 'package' ) ) ).
+
+    DATA(l_short_description) = i_o_request->get_form_field( name = 'description' ).
+
     DATA(l_path_info) = i_o_request->get_header_field( name = '~path_info' ).
 
     SHIFT l_path_info LEFT BY 1 PLACES.
@@ -111,6 +115,12 @@ CLASS ycl_aai_rest_cds_mcp IMPLEMENTATION.
     ENDIF.
 
     CASE l_action.
+
+      WHEN 'SEARCH'.
+
+        l_response = NEW ycl_aai_fc_cds_tools( )->search( i_package = CONV #( l_package )
+                                                          i_name = CONV #( l_name )
+                                                          i_short_description = CONV #( l_short_description ) ).
 
       WHEN 'CHECK'.
 
