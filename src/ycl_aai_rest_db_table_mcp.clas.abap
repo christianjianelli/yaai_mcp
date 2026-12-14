@@ -23,7 +23,7 @@ CLASS ycl_aai_rest_db_table_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
              data_class        TYPE yde_aai_fc_data_class,
              size_category     TYPE yde_aai_fc_size_category,
              transport_request TYPE yde_aai_fc_transport_request,
-             components        TYPE ytt_aai_fc_table_fields,
+             components        TYPE ytt_aai_fc_table_fields_upd,
            END OF ty_request_update_s.
 
     METHODS yif_aai_rest_resource~create REDEFINITION.
