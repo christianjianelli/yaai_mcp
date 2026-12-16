@@ -17,7 +17,7 @@ CLASS ycl_aai_rest_structure_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
              name              TYPE yde_aai_fc_structure,
              short_description TYPE as4text,
              transport_request TYPE yde_aai_fc_transport_request,
-             components        TYPE ytt_aai_fc_struct_fields,
+             components        TYPE ytt_aai_fc_struct_fields_upd,
            END OF ty_request_update_s.
 
     METHODS yif_aai_rest_resource~create REDEFINITION.
@@ -171,3 +171,4 @@ CLASS ycl_aai_rest_structure_mcp IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
