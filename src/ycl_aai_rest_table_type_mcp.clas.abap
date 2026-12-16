@@ -8,16 +8,24 @@ CLASS ycl_aai_rest_table_type_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
     TYPES: BEGIN OF ty_request_create_s,
              name              TYPE yde_aai_fc_structure,
              short_description TYPE as4text,
-             rowtype           TYPE ttrowtype,
+             rowtype           TYPE dd40v-rowtype,
+             access_mode       TYPE dd40v-accessmode,
+             keydef            TYPE dd40v-keydef,
+             keykind           TYPE dd40v-keykind,
              transport_request TYPE yde_aai_fc_transport_request,
              package           TYPE packname,
+             dd42v_tab         TYPE dd42v_tab,
            END OF ty_request_create_s,
 
            BEGIN OF ty_request_update_s,
              name              TYPE yde_aai_fc_structure,
              short_description TYPE as4text,
-             rowtype           TYPE ttrowtype,
+             rowtype           TYPE dd40v-rowtype,
+             access_mode       TYPE dd40v-accessmode,
+             keydef            TYPE dd40v-keydef,
+             keykind           TYPE dd40v-keykind,
              transport_request TYPE yde_aai_fc_transport_request,
+             dd42v_tab         TYPE dd42v_tab,
            END OF ty_request_update_s.
 
     METHODS yif_aai_rest_resource~create REDEFINITION.
@@ -67,8 +75,12 @@ CLASS ycl_aai_rest_table_type_mcp IMPLEMENTATION.
     l_response = NEW ycl_aai_fc_table_type_tools( )->create( i_table_type_name   = ls_request-name
                                                              i_short_description = ls_request-short_description
                                                              i_rowtype           = ls_request-rowtype
+                                                             i_access_mode       = ls_request-access_mode
+                                                             i_keydef            = ls_request-keydef
+                                                             i_keykind           = ls_request-keykind
                                                              i_transport_request = ls_request-transport_request
-                                                             i_package           = ls_request-package ).
+                                                             i_package           = ls_request-package
+                                                             i_t_dd42v           = ls_request-dd42v_tab ).
 
     i_o_response->set_content_type( content_type = 'text/plain' ).
 
@@ -141,7 +153,11 @@ CLASS ycl_aai_rest_table_type_mcp IMPLEMENTATION.
     l_response = NEW ycl_aai_fc_table_type_tools( )->update( i_table_type_name   = ls_request-name
                                                              i_short_description = ls_request-short_description
                                                              i_rowtype           = ls_request-rowtype
-                                                             i_transport_request = ls_request-transport_request ).
+                                                             i_access_mode       = ls_request-access_mode
+                                                             i_keydef            = ls_request-keydef
+                                                             i_keykind           = ls_request-keykind
+                                                             i_transport_request = ls_request-transport_request
+                                                             i_t_dd42v           = ls_request-dd42v_tab ).
 
     i_o_response->set_content_type( content_type = 'text/plain' ).
 
