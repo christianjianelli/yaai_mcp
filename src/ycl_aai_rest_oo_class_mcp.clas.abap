@@ -86,6 +86,8 @@ CLASS ycl_aai_rest_oo_class_mcp IMPLEMENTATION.
 
     DATA(l_description) = i_o_request->get_form_field( name = 'description' ).
 
+    DATA(l_include) = i_o_request->get_form_field( name = 'include' ).
+
     DATA(l_path_info) = i_o_request->get_header_field( name = '~path_info' ).
 
     SHIFT l_path_info LEFT BY 1 PLACES.
@@ -103,7 +105,8 @@ CLASS ycl_aai_rest_oo_class_mcp IMPLEMENTATION.
 
       IF l_package IS INITIAL.
 
-        l_response = NEW ycl_aai_fc_oo_class_tools( )->read( i_class_name = CONV #( l_name ) ).
+        l_response = NEW ycl_aai_fc_oo_class_tools( )->read( i_class_name = CONV #( l_name )
+                                                             i_include    = l_include ).
 
       ELSE.
 
