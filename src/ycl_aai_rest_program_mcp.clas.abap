@@ -114,6 +114,10 @@ CLASS ycl_aai_rest_program_mcp IMPLEMENTATION.
 
     CASE l_action.
 
+      WHEN space.
+
+        "Read or search, already handled above
+
       WHEN 'CHECK'.
 
         l_response = NEW ycl_aai_fc_program_tools( )->check_syntax( i_program_name = CONV #( l_name ) ).
@@ -121,6 +125,16 @@ CLASS ycl_aai_rest_program_mcp IMPLEMENTATION.
       WHEN 'ACTIVATE'.
 
         l_response = NEW ycl_aai_fc_program_tools( )->activate( i_program_name = CONV #( l_name ) ).
+
+      WHEN OTHERS.
+
+        i_o_response->set_status(
+          EXPORTING
+            code   = '400'
+            reason = |Unknown action { l_action }|
+        ).
+
+        RETURN.
 
     ENDCASE.
 
