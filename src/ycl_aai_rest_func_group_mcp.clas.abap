@@ -13,14 +13,14 @@ CLASS ycl_aai_rest_func_group_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
            END OF ty_request_create_s,
 
            BEGIN OF ty_request_update_s,
-             function_group    TYPE rs38l_area,
+             name              TYPE rs38l_area,
              short_description TYPE as4text,
              transport_request TYPE yde_aai_fc_transport_request,
-             source_code       TYPE string,
            END OF ty_request_update_s.
 
     METHODS yif_aai_rest_resource~create REDEFINITION.
     METHODS yif_aai_rest_resource~read REDEFINITION.
+    METHODS yif_aai_rest_resource~update REDEFINITION.
 
   PROTECTED SECTION.
   PRIVATE SECTION.
@@ -113,13 +113,27 @@ CLASS ycl_aai_rest_func_group_mcp IMPLEMENTATION.
 
     CASE l_action.
 
+      WHEN space.
+
+        "Read or search, already handled above
+
       WHEN 'CHECK'.
 
-*        l_response = NEW ycl_aai_fc_func_group_tools( )->check_syntax( i_function_group_name = CONV #( l_name ) ).
+        l_response = NEW ycl_aai_fc_func_group_tools( )->check_syntax( i_function_group_name = CONV #( l_name ) ).
 
       WHEN 'ACTIVATE'.
 
-*        l_response = NEW ycl_aai_fc_func_group_tools( )->activate( i_function_group_name = CONV #( l_name ) ).
+        l_response = NEW ycl_aai_fc_func_group_tools( )->activate( i_function_group_name = CONV #( l_name ) ).
+
+      WHEN OTHERS.
+
+        i_o_response->set_status(
+          EXPORTING
+            code   = '400'
+            reason = |Unknown action { l_action }|
+        ).
+
+        RETURN.
 
     ENDCASE.
 
@@ -132,5 +146,43 @@ CLASS ycl_aai_rest_func_group_mcp IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD yif_aai_rest_resource~update.
+
+    DATA ls_request TYPE ty_request_update_s.
+
+    DATA(l_body) = i_o_request->get_cdata( ).
+
+    /ui2/cl_json=>deserialize(
+      EXPORTING
+        json        = l_body
+        pretty_name = /ui2/cl_json=>pretty_mode-camel_case
+      CHANGING
+        data        = ls_request
+    ).
+
+    IF ls_request IS INITIAL.
+
+      i_o_response->set_status(
+        EXPORTING
+          code   = '400'
+          reason = 'Empty or invalid payload received'
+      ).
+
+      RETURN.
+
+    ENDIF.
+
+    DATA(l_response) = NEW ycl_aai_fc_func_group_tools( )->update( i_function_group_name = ls_request-name
+                                                                   i_short_description   = ls_request-short_description
+                                                                   i_transport_request   = ls_request-transport_request ).
+
+    i_o_response->set_content_type( content_type = 'text/plain' ).
+
+    i_o_response->set_cdata(
+      EXPORTING
+        data = l_response
+    ).
+
+  ENDMETHOD.
 
 ENDCLASS.
