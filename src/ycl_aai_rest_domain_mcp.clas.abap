@@ -5,8 +5,6 @@ CLASS ycl_aai_rest_domain_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
 
   PUBLIC SECTION.
 
-    INTERFACES if_oo_adt_classrun.
-
     METHODS yif_aai_rest_resource~read REDEFINITION.
 
     METHODS yif_aai_rest_resource~create REDEFINITION.
@@ -40,7 +38,7 @@ CLASS ycl_aai_rest_domain_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
 
            BEGIN OF ty_request_translation_s,
              name              TYPE yde_aai_fc_domain,
-             language          TYPE c LENGTH 2,
+             language          TYPE string,
              short_description TYPE as4text,
              transport_request TYPE yde_aai_fc_transport_request,
              fixed_values      TYPE ytt_aai_fc_domain_fixed_val,
@@ -50,6 +48,27 @@ CLASS ycl_aai_rest_domain_mcp DEFINITION INHERITING FROM ycl_aai_rest_base
 
   PRIVATE SECTION.
 
+    METHODS _get_action
+      IMPORTING
+                i_o_request     TYPE REF TO if_http_request
+      RETURNING VALUE(r_action) TYPE string.
+
+    METHODS _set_bad_request
+      IMPORTING
+        i_o_response TYPE REF TO if_http_response
+        i_reason     TYPE string.
+
+    METHODS _is_sent
+      IMPORTING
+                i_r_payload   TYPE REF TO data
+                i_name        TYPE string
+      RETURNING VALUE(r_sent) TYPE abap_bool.
+
+    METHODS _convert_language
+      IMPORTING
+                i_language        TYPE string
+      RETURNING VALUE(r_language) TYPE spras.
+
 ENDCLASS.
 
 
@@ -58,24 +77,9 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
   METHOD yif_aai_rest_resource~read.
 
-    DATA lt_path_info TYPE string_table.
+    DATA l_response TYPE string.
 
-    DATA: l_action   TYPE string,
-          l_response TYPE string,
-          l_spras    TYPE spras.
-
-    DATA(l_path_info) = i_o_request->get_header_field( name = '~path_info' ).
-
-    SHIFT l_path_info LEFT BY 1 PLACES.
-
-    SPLIT l_path_info AT '/' INTO TABLE lt_path_info.
-
-    IF lines( lt_path_info ) > 1.
-
-      "The second URL parameter is expected to be the action identifier
-      l_action = to_upper( lt_path_info[ 2 ] ).
-
-    ENDIF.
+    DATA(l_action) = me->_get_action( i_o_request ).
 
     DATA(l_name) = to_upper( condense( i_o_request->get_form_field( name = 'name' ) ) ).
 
@@ -85,38 +89,43 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
     DATA(l_language) = i_o_request->get_form_field( name = 'language' ).
 
-    IF l_action IS INITIAL.
-
-      IF l_package IS INITIAL.
-
-        l_response = NEW ycl_aai_fc_domain_tools( )->read( i_domain_name = CONV #( l_name ) ).
-
-      ELSE.
-
-        l_response = NEW ycl_aai_fc_domain_tools( )->search( i_package = CONV #( l_package )
-                                                             i_domain_name = CONV #( l_name )
-                                                             i_short_description = CONV #( l_description ) ).
-
-      ENDIF.
-
-    ENDIF.
-
     CASE l_action.
+
+      WHEN space.
+
+        IF l_package IS INITIAL.
+
+          l_response = NEW ycl_aai_fc_domain_tools( )->read( i_domain_name = CONV #( l_name ) ).
+
+        ELSE.
+
+          l_response = NEW ycl_aai_fc_domain_tools( )->search( i_package = CONV #( l_package )
+                                                               i_domain_name = CONV #( l_name )
+                                                               i_short_description = CONV #( l_description ) ).
+
+        ENDIF.
+
+      WHEN 'ACTIVATE'.
+
+        l_response = NEW ycl_aai_fc_domain_tools( )->activate( i_domain_name = CONV #( l_name ) ).
 
       WHEN 'GET_TRANSLATION'.
 
-        CALL FUNCTION 'CONVERSION_EXIT_ISOLA_INPUT'
-          EXPORTING
-            input            = l_language
-          IMPORTING
-            output           = l_spras
-          EXCEPTIONS
-            unknown_language = 0
-            OTHERS           = 0.
+        DATA(l_spras) = me->_convert_language( l_language ).
 
-        l_response = NEW ycl_aai_fc_domain_tools( )->get_translation(
-                                                    i_domain_name = CONV #( l_name )
-                                                    i_language    = l_spras ).
+        IF l_spras IS INITIAL.
+          l_response = |The language { l_language } is unknown. Use the two-letter ISO code, e.g. EN.|.
+        ELSE.
+          l_response = NEW ycl_aai_fc_domain_tools( )->get_translation( i_domain_name = CONV #( l_name )
+                                                                        i_language    = l_spras ).
+        ENDIF.
+
+      WHEN OTHERS.
+
+        me->_set_bad_request( i_o_response = i_o_response
+                              i_reason     = |Unknown action { l_action }| ).
+
+        RETURN.
 
     ENDCASE.
 
@@ -145,11 +154,8 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
     IF ls_request IS INITIAL.
 
-      i_o_response->set_status(
-        EXPORTING
-          code   = '400'
-          reason = 'Empty or invalid payload received'
-      ).
+      me->_set_bad_request( i_o_response = i_o_response
+                            i_reason     = `Empty or invalid payload received` ).
 
       RETURN.
 
@@ -179,66 +185,60 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
   METHOD yif_aai_rest_resource~update.
 
-    DATA lt_path_info TYPE string_table.
-
     DATA: ls_request_update      TYPE ty_request_update_s,
           ls_request_translation TYPE ty_request_translation_s.
 
-    DATA: l_action TYPE string,
-          l_spras  TYPE spras.
+    DATA lr_payload TYPE REF TO data.
 
-    DATA(l_path_info) = i_o_request->get_header_field( name = '~path_info' ).
+    DATA l_response TYPE string.
 
-    SHIFT l_path_info LEFT BY 1 PLACES.
-
-    SPLIT l_path_info AT '/' INTO TABLE lt_path_info.
-
-    IF lines( lt_path_info ) > 1.
-
-      "The second URL parameter is expected to be the action identifier
-      l_action = to_upper( lt_path_info[ 2 ] ).
-
-    ENDIF.
+    DATA(l_action) = me->_get_action( i_o_request ).
 
     DATA(l_body) = i_o_request->get_cdata( ).
 
-    IF l_action IS INITIAL.
+    CASE l_action.
 
-      /ui2/cl_json=>deserialize(
-        EXPORTING
-          json        = l_body
-          pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-        CHANGING
-          data        = ls_request_update
-      ).
+      WHEN space.
 
-      IF ls_request_update IS INITIAL.
-
-        i_o_response->set_status(
+        /ui2/cl_json=>deserialize(
           EXPORTING
-            code   = '400'
-            reason = 'Empty or invalid payload received'
+            json        = l_body
+            pretty_name = /ui2/cl_json=>pretty_mode-camel_case
+          CHANGING
+            data        = ls_request_update
         ).
 
-        RETURN.
+        IF ls_request_update IS INITIAL.
 
-      ENDIF.
+          me->_set_bad_request( i_o_response = i_o_response
+                                i_reason     = `Empty or invalid payload received` ).
 
-      DATA(l_response) = NEW ycl_aai_fc_domain_tools( )->update(
-        EXPORTING
-          i_domain_name       = ls_request_update-name
-          i_short_description = ls_request_update-short_description
-          i_data_type         = ls_request_update-data_type
-          i_length            = ls_request_update-length
-          i_decimals          = ls_request_update-decimals
-          i_case_sensitive    = ls_request_update-case_sensitive
-          i_transport_request = ls_request_update-transport_request
-          i_t_fixed_values    = ls_request_update-fixed_values
-      ).
+          RETURN.
 
-    ENDIF.
+        ENDIF.
 
-    CASE l_action.
+        "The generic structure contains only the fields that were sent. The other ones are kept unchanged
+        /ui2/cl_json=>deserialize(
+          EXPORTING
+            json        = l_body
+            pretty_name = /ui2/cl_json=>pretty_mode-camel_case
+          CHANGING
+            data        = lr_payload
+        ).
+
+        l_response = NEW ycl_aai_fc_domain_tools( )->change(
+          VALUE #( domain_name           = ls_request_update-name
+                   transport_request     = ls_request_update-transport_request
+                   short_description     = ls_request_update-short_description
+                   data_type             = ls_request_update-data_type
+                   length                = ls_request_update-length
+                   decimals              = ls_request_update-decimals
+                   case_sensitive        = ls_request_update-case_sensitive
+                   t_fixed_values        = ls_request_update-fixed_values
+                   change_length         = me->_is_sent( i_r_payload = lr_payload i_name = `LENGTH` )
+                   change_decimals       = me->_is_sent( i_r_payload = lr_payload i_name = `DECIMALS` )
+                   change_case_sensitive = me->_is_sent( i_r_payload = lr_payload i_name = `CASE_SENSITIVE` )
+                   change_fixed_values   = me->_is_sent( i_r_payload = lr_payload i_name = `FIXED_VALUES` ) ) ).
 
       WHEN 'SET_TRANSLATION'.
 
@@ -252,30 +252,31 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
         IF ls_request_translation IS INITIAL.
 
-          i_o_response->set_status(
-            EXPORTING
-              code   = '400'
-              reason = 'Empty or invalid payload received'
-          ).
+          me->_set_bad_request( i_o_response = i_o_response
+                                i_reason     = `Empty or invalid payload received` ).
 
           RETURN.
 
         ENDIF.
 
-        CALL FUNCTION 'CONVERSION_EXIT_ISOLA_INPUT'
-          EXPORTING
-            input            = ls_request_translation-language
-          IMPORTING
-            output           = l_spras
-          EXCEPTIONS
-            unknown_language = 0
-            OTHERS           = 0.
+        DATA(l_spras) = me->_convert_language( ls_request_translation-language ).
 
-        l_response = NEW ycl_aai_fc_domain_tools( )->set_translation( i_domain_name       = ls_request_translation-name
-                                                                      i_transport_request = ls_request_translation-transport_request
-                                                                      i_language          = l_spras
-                                                                      i_short_description = ls_request_translation-short_description
-                                                                      i_t_fixed_values    = ls_request_translation-fixed_values ).
+        IF l_spras IS INITIAL.
+          l_response = |The language { ls_request_translation-language } is unknown. Use the two-letter ISO code, e.g. EN.|.
+        ELSE.
+          l_response = NEW ycl_aai_fc_domain_tools( )->set_translation( i_domain_name       = ls_request_translation-name
+                                                                        i_transport_request = ls_request_translation-transport_request
+                                                                        i_language          = l_spras
+                                                                        i_short_description = ls_request_translation-short_description
+                                                                        i_t_fixed_values    = ls_request_translation-fixed_values ).
+        ENDIF.
+
+      WHEN OTHERS.
+
+        me->_set_bad_request( i_o_response = i_o_response
+                              i_reason     = |Unknown action { l_action }| ).
+
+        RETURN.
 
     ENDCASE.
 
@@ -306,37 +307,83 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
   ENDMETHOD.
 
-  METHOD if_oo_adt_classrun~main.
+  METHOD _get_action.
 
-    DATA(ls_request) = VALUE ty_request_create_s( name = 'ZDO_GENDER'
-                                                  short_description = 'Gender domain'
-                                                  data_type = 'CHAR'
-                                                  length = '1'
-                                                  decimals = 0
-                                                  case_sensitive = space
-                                                  transport_request = 'NPLK900136'
-                                                  package = 'ZTKN001'
-                                                  fixed_values = VALUE #( ( value = 'M' description = 'Male' )
-                                                                          ( value = 'F' description = 'Female' )
-                                                                          ( value = ' ' description = 'Not informed' ) ) ).
-    DATA(l_json) = /ui2/cl_json=>serialize(
-          EXPORTING
-            data             = ls_request                 " Data to serialize
-*            compress         =                  " Skip empty elements
-*            name             =                  " Object name
-            pretty_name      = /ui2/cl_json=>pretty_mode-camel_case                 " Pretty Print property names
-*            type_descr       =                  " Data descriptor
-*            assoc_arrays     =                  " Serialize tables with unique keys as associative array
-*            ts_as_iso8601    =                  " Dump timestamps as string in ISO8601 format
-*            expand_includes  =                  " Expand named includes in structures
-*            assoc_arrays_opt =                  " Optimize rendering of name value maps
-*            numc_as_string   =                  " Serialize NUMC fields as strings
-*            name_mappings    =                  " ABAP<->JSON Name Mapping Table
-*            conversion_exits =                  " Use DDIC conversion exits on serialize of values
-        ).
+    DATA lt_path_info TYPE string_table.
 
-    out->write( l_json ).
+    CLEAR r_action.
 
+    DATA(l_path_info) = i_o_request->get_header_field( name = '~path_info' ).
+
+    SHIFT l_path_info LEFT BY 1 PLACES.
+
+    SPLIT l_path_info AT '/' INTO TABLE lt_path_info.
+
+    IF lines( lt_path_info ) > 1.
+
+      "The second URL parameter is expected to be the action identifier
+      r_action = to_upper( lt_path_info[ 2 ] ).
+
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD _set_bad_request.
+
+    i_o_response->set_status(
+      EXPORTING
+        code   = '400'
+        reason = i_reason
+    ).
+
+  ENDMETHOD.
+
+  METHOD _is_sent.
+
+    FIELD-SYMBOLS: <ls_payload> TYPE any,
+                   <l_value>    TYPE any.
+
+    r_sent = abap_false.
+
+    IF i_r_payload IS NOT BOUND.
+      RETURN.
+    ENDIF.
+
+    ASSIGN i_r_payload->* TO <ls_payload>.
+
+    ASSIGN COMPONENT i_name OF STRUCTURE <ls_payload> TO <l_value>.
+
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+
+    "The components are references. They are initial if the value is null
+    r_sent = xsdbool( <l_value> IS NOT INITIAL ).
+
+  ENDMETHOD.
+
+  METHOD _convert_language.
+
+    CLEAR r_language.
+
+    DATA(l_language) = condense( i_language ).
+
+    IF l_language IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    CALL FUNCTION 'CONVERSION_EXIT_ISOLA_INPUT'
+      EXPORTING
+        input            = l_language
+      IMPORTING
+        output           = r_language
+      EXCEPTIONS
+        unknown_language = 1
+        OTHERS           = 2.
+
+    IF sy-subrc <> 0.
+      CLEAR r_language.
+    ENDIF.
 
   ENDMETHOD.
 

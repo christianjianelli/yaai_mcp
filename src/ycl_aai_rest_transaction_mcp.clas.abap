@@ -224,7 +224,7 @@ CLASS ycl_aai_rest_transaction_mcp IMPLEMENTATION.
 
     CASE l_action.
 
-      WHEN 'GET_TRANSLATION'.
+      WHEN 'SET_TRANSLATION'.
 
         DATA(l_language) = to_upper( condense( i_o_request->get_form_field( name = 'language' ) ) ).
 
