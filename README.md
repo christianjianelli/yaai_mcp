@@ -52,7 +52,7 @@ The REST handler finds the endpoint classes by name, so they need no registratio
 ## Available tools
 
 **✓** available to MCP clients  
-**○** available as a REST endpoint, but not yet exposed by the abap-mcp-server
+**○** available, but not exposed by the abap-mcp-server
 
 ### ABAP code
 
@@ -67,22 +67,22 @@ The REST handler finds the endpoint classes by name, so they need no registratio
 
 ### ABAP Dictionary and CDS
 
-| Object | Read | Search | Create | Update | Delete | Translate | Check |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Domain, including fixed values | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | |
-| Data element | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | |
-| Structure | ✓ | ✓ | ✓ | ✓ | ○ | | |
-| Database table, including technical settings | ✓ | ✓ | ✓ | ✓ | ○ | | |
-| Table type | ✓ | ✓ | ✓ | ✓ | ○ | | |
-| CDS view | ✓ | ✓ | ✓ | ✓ | ✓ | | ○ |
+| Object | Read | Search | Create | Update | Delete | Translate | Check | Activate |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Domain, including fixed values | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | | ✓ |
+| Data element | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | | ✓ |
+| Structure | ✓ | ✓ | ✓ | ✓ | ○ | | | |
+| Database table, including technical settings | ✓ | ✓ | ✓ | ✓ | ○ | | | |
+| Table type | ✓ | ✓ | ✓ | ✓ | ○ | | | |
+| CDS view | ✓ | ✓ | ✓ | ✓ | ○ | | ○ | |
 
 ### Messages and transactions
 
 | Object | Read | Search | Create | Update | Delete | Translate |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Message class | ✓ | ○ | ✓ | ✓ | | |
-| Message | ✓ | | ✓ | ✓ | ✓ | ✓ |
-| Transaction (report and dialog) | ○ | ○ | ○ | | ○ | ○ |
+| Message | ✓ | | ✓ | ✓ | ○ | ✓ |
+| Transaction (report and dialog) | ✓ | ✓ | ✓ | | ○ | ✓ |
 
 ### Activation, versions, transports and SQL
 
@@ -111,7 +111,7 @@ Install the packages with abapGit in this order:
 
 ### 3. Check the REST service
 
-In transaction `SICF`, make sure the service `/sap/yaai` is active. Then open this URL in a browser, with your own host and port, and log on with your SAP user:
+In transaction `SICF`, make sure the service `/sap/yaai` is active. Your SAP user also needs the [authorization for the tools](#authorizations). Then open this URL in a browser, with your own host and port, and log on with your SAP user:
 
 ```text
 https://<host>:<port>/sap/yaai/domain_mcp?name=MANDT
@@ -122,7 +122,8 @@ If everything is in place, you see the definition of the domain `MANDT`.
 | Response | Likely cause |
 |---|---|
 | 401 | Wrong user or password |
-| 403 | The ICF service is not active |
+| 403 with "No authorization for the ABAP MCP tools" | The user has no authorization for the object `YAAI_MCP`, see [Authorizations](#authorizations) |
+| Other 403 | The ICF service is not active |
 | 404 | The URL is wrong, or yaai_mcp is not installed or not active |
 
 ### 4. Connect your MCP client
@@ -134,9 +135,25 @@ To test the connection, ask your assistant: "Read the domain `MANDT`."
 ## Security
 
 - **Use development systems only.** Never transport these packages to a production system.
-- **Use a user with limited authorizations.** All requests run with the SAP user configured in the abap-mcp-server. Not every tool performs its own authorization check, so don't rely on the tools to restrict what that user can do.
-- **Restrict access to the service.** Anyone who can log on to `/sap/yaai` can call the endpoints directly, without an MCP client.
-- **Keep approval prompts on.** Let your MCP client ask before it runs tools that change the system, especially deletions, SQL changes and transport releases.
+- **Use a user with limited authorizations.** All requests run with the SAP user configured in the abap-mcp-server. Grant only the activities it needs, see [Authorizations](#authorizations).
+- **Restrict access to the service.** Anyone who can log on to `/sap/yaai` and has the required authorization can call the endpoints directly, without an MCP client. This includes the endpoints that delete objects.
+- **Keep approval prompts on.** Let your MCP client ask before it runs tools that change the system, especially SQL changes and transport releases.
+
+### Authorizations
+
+All endpoints of this repository require an authorization for the authorization object `YAAI_MCP`, which is part of the [yaai](https://github.com/christianjianelli/yaai) package. The check is done centrally in the REST handler, class `YCL_AAI_REST_HANDLER`.
+
+The object has only the field `ACTVT` (activity). It applies to all endpoints and cannot be restricted to single ones:
+
+| Activity | Description | Operations |
+|---|---|---|
+| `01` | Create | Create objects, messages and transport requests, SQL INSERT |
+| `02` | Change | Update, translate, delete and activate objects, change and release transport requests, SQL UPDATE and DELETE |
+| `03` | Display | Read and search, syntax check, version history, SQL queries |
+
+Add the object to a role in transaction `PFCG`, generate the profile and assign the role to the user. Without the required activity, the endpoints return the error 403.
+
+This check does not replace the standard SAP authorizations (e.g. `S_DEVELOP` and `S_TRANSPRT`), which the user still needs.
 
 ### SQL whitelists
 
