@@ -71,9 +71,9 @@ The REST handler finds the endpoint classes by name, so they need no registratio
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Domain, including fixed values | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | | ✓ |
 | Data element | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | | ✓ |
-| Structure | ✓ | ✓ | ✓ | ✓ | ○ | | | |
-| Database table, including technical settings | ✓ | ✓ | ✓ | ✓ | ○ | | | |
-| Table type | ✓ | ✓ | ✓ | ✓ | ○ | | | |
+| Structure | ✓ | ✓ | ✓ | ✓ | ○ | | | ✓ |
+| Database table, including technical settings | ✓ | ✓ | ✓ | ✓ | ○ | | | ✓ |
+| Table type | ✓ | ✓ | ✓ | ✓ | ○ | | | ✓ |
 | CDS view | ✓ | ✓ | ✓ | ✓ | ○ | | ○ | |
 
 ### Messages and transactions
