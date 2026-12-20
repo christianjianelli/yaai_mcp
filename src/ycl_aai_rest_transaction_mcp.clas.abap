@@ -148,11 +148,19 @@ CLASS ycl_aai_rest_transaction_mcp IMPLEMENTATION.
           IMPORTING
             output           = l_spras
           EXCEPTIONS
-            unknown_language = 0
-            OTHERS           = 0.
+            unknown_language = 1
+            OTHERS           = 2.
 
-        l_response = NEW ycl_aai_fc_transaction_tools( )->get_translation( i_transaction_code = CONV #( l_transaction_code )
-                                                                           i_language         = l_spras ).
+        IF sy-subrc <> 0 OR l_spras IS INITIAL.
+
+          l_response = |The language { l_language } is unknown.|.
+
+        ELSE.
+
+          l_response = NEW ycl_aai_fc_transaction_tools( )->get_translation( i_transaction_code = CONV #( l_transaction_code )
+                                                                             i_language         = l_spras ).
+
+        ENDIF.
 
     ENDCASE.
 
@@ -226,21 +234,30 @@ CLASS ycl_aai_rest_transaction_mcp IMPLEMENTATION.
 
       WHEN 'SET_TRANSLATION'.
 
-        DATA(l_language) = to_upper( condense( i_o_request->get_form_field( name = 'language' ) ) ).
+        DATA(l_language) = to_upper( condense( ls_request-language ) ).
 
         CALL FUNCTION 'CONVERSION_EXIT_ISOLA_INPUT'
           EXPORTING
-            input            = ls_request-language
+            input            = l_language
           IMPORTING
             output           = l_spras
           EXCEPTIONS
-            unknown_language = 0
-            OTHERS           = 0.
+            unknown_language = 1
+            OTHERS           = 2.
 
-        l_response = NEW ycl_aai_fc_transaction_tools( )->set_translation( i_transaction_code  = ls_request-transaction_code
-                                                                           i_short_description = CONV #( ls_request-short_description )
-                                                                           i_transport_request = ls_request-transport_request
-                                                                           i_language          = l_spras ).
+        IF sy-subrc <> 0 OR l_spras IS INITIAL.
+
+          l_response = |The language { l_language } is unknown.|.
+
+        ELSE.
+
+          l_response = NEW ycl_aai_fc_transaction_tools( )->set_translation( i_transaction_code  = ls_request-transaction_code
+                                                                             i_short_description = CONV #( ls_request-short_description )
+                                                                             i_transport_request = ls_request-transport_request
+                                                                             i_language          = l_spras ).
+
+        ENDIF.
+
       WHEN OTHERS.
 
         i_o_response->set_status(
