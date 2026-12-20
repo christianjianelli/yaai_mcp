@@ -1,81 +1,162 @@
-# yaai_mcp
-ABAP AI tools - MCP tools
+[![License](https://img.shields.io/github/license/christianjianelli/yaai_mcp)](LICENSE)
+![ABAP 7.52+](https://img.shields.io/badge/ABAP-7.52%2B-blue)
 
-This repository provides a set of Model Context Protocol (MCP) tools built on top of the ABAP AI Tools Function Calling library. It exposes these tools as REST endpoints, allowing the [abap-mcp-server](https://github.com/christianjianelli/abap-mcp-server) to serve them to any MCP-compatible clients.  
+# ABAP AI tools - MCP tools
 
-This library is part of the [ABAP AI tools](https://github.com/christianjianelli/yaai) ecosystem.
+Let AI assistants such as GitHub Copilot, Claude Code and Codex work directly with your SAP development system: read and write ABAP code, manage dictionary objects, compare versions, handle transports and more.
 
-## Available Tools
+This repository is the SAP side of the solution. It exposes the [ABAP AI tools - Function Calling Library](https://github.com/christianjianelli/yaai_fc) as REST endpoints, which the [abap-mcp-server](https://github.com/christianjianelli/abap-mcp-server) makes available to any client that supports the Model Context Protocol (MCP). It is part of the [ABAP AI tools](https://github.com/christianjianelli/yaai) ecosystem.
 
-### ABAP Dictionary (DDIC) Management
+Once it is set up, you can ask your assistant things like:
 
-- **Domains**
-  - Read, search, create, update, delete domains
-  - Manage fixed values
-  - Manage translations for domain fixed values
+- "Read class `ZCL_ORDER_API` and explain what it does."
+- "Create a domain and a data element for the order status, with the fixed values Open, Released and Closed."
+- "What changed in program `ZORDER_REPORT` between the active version and the previous one?"
+- "Activate all objects in my transport request."
 
-- **Data Elements**
-  - Read, search, create, update, delete data elements with built-in types or domain references
-  - Manage translations for data element labels
+> [!WARNING]
+> These tools can change code, delete objects, modify table data and release transport requests. Use them in development systems only, and read [Security](#security) before you start.
 
-- **Structures**
-  - Read, search, create, update, delete structures
+## Contents
 
-- **Tables**
-  - Read, search, create, update, delete transparent tables
-  - Manage technical settings (data class, size category)
+- [How it works](#how-it-works)
+- [Available tools](#available-tools)
+- [Getting started](#getting-started)
+- [Security](#security)
+- [Help and feedback](#help-and-feedback)
+- [License](#license)
 
-- **Table Types**
-  - Read, search, create, update, delete table types
+## How it works
 
-- **CDS views**
-  - Read, search, create, update, delete CDS views
+```mermaid
+flowchart LR
+    A[MCP client] -->|stdio| B[abap-mcp-server]
+    B -->|HTTP| C
 
-### SQL Tools
+    subgraph SAP[SAP system]
+        C[yaai<br/>ICF service and routing] --> D[yaai_mcp<br/>REST endpoints]
+        D --> E[yaai_fc<br/>tool logic]
+        E --> F[ABAP objects<br/>and data]
+    end
+```
 
-- **SQL**
-  - Perform SELECT, INSERT, UPDATE and DELETE statements on the SAP system
-  
-### ABAP Coding
+| Component | Role |
+|---|---|
+| [abap-mcp-server](https://github.com/christianjianelli/abap-mcp-server) | Python MCP server that runs on your computer and is started by the MCP client |
+| [yaai](https://github.com/christianjianelli/yaai) | Base package, with the ICF service `/sap/yaai` and the REST handler |
+| **yaai_mcp** (this repository) | One REST class per tool area |
+| [yaai_fc](https://github.com/christianjianelli/yaai_fc) | Classes that carry out the work in the SAP system |
 
-- **ABAP Class**
-  - Read, search, create, update, check, activate ABAP Classes
+The REST handler finds the endpoint classes by name, so they need no registration. For example, `/sap/yaai/domain_mcp` is handled by the class `YCL_AAI_REST_DOMAIN_MCP`.
 
-- **ABAP Interface**
-  - Read, search, create, update, check, activate ABAP Interfaces
+## Available tools
 
-- **ABAP Function Group**
-  - Read, search, create, update, check, activate ABAP function groups
+**✓** available to MCP clients  
+**○** available as a REST endpoint, but not yet exposed by the abap-mcp-server
 
-- **ABAP Function Module**
-  - Read, search, create, update, check, activate ABAP function modules
+### ABAP code
 
-- **ABAP Program/Include** 
-  - Read, search, create, update, check, activate ABAP programs and includes
+| Object | Read | Search | Create | Update | Check | Activate |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Class | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Interface | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Program | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Include | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Function group | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Function module | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-### Transport Management
+### ABAP Dictionary and CDS
 
-- **Transport Requests**
-  - Create workbench and customizing requests
-  - Search and read transport request details
+| Object | Read | Search | Create | Update | Delete | Translate | Check |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Domain, including fixed values | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | |
+| Data element | ✓ | ✓ | ✓ | ✓ | ○ | ✓ | |
+| Structure | ✓ | ✓ | ✓ | ✓ | ○ | | |
+| Database table, including technical settings | ✓ | ✓ | ✓ | ✓ | ○ | | |
+| Table type | ✓ | ✓ | ✓ | ✓ | ○ | | |
+| CDS view | ✓ | ✓ | ✓ | ✓ | ✓ | | ○ |
 
-### Messages and Message Classes
+### Messages and transactions
 
-- **Message Classes**
-  - Read, search, create, update message classes
+| Object | Read | Search | Create | Update | Delete | Translate |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Message class | ✓ | ○ | ✓ | ✓ | | |
+| Message | ✓ | | ✓ | ✓ | ✓ | ✓ |
+| Transaction (report and dialog) | ○ | ○ | ○ | | ○ | ○ |
 
-- **Messages**
-  - Read, create, update, translate, delete messages
+### Activation, versions, transports and SQL
 
-## Installation
+| Area | What you can do |
+|---|---|
+| Mass activation | Activate a list of objects or all objects in a transport request, and list the supported object types |
+| Version history | List the versions of an object and read any of them. The abap-mcp-server can also compare two versions. Supports programs, includes, classes, interfaces, function modules, tables, structures, data elements, domains and table types |
+| Transport requests | Create, read, search, change the description, release, and find the current request of an object |
+| SQL | SELECT, INSERT, UPDATE and DELETE on [whitelisted tables](#sql-whitelists) |
 
-### Prerequisites
+## Getting started
 
-The ABAP system must have the following package installed:
+### 1. Check the requirements
 
- - **[ABAP AI tools](https://github.com/christianjianelli/yaai)**
- - **[ABAP AI tools - Function Calling Library](https://github.com/christianjianelli/yaai_fc)**
+- An SAP development system with ABAP 7.52 or higher
+- [abapGit](https://docs.abapgit.org/)
+- Developer authorizations in that system
 
-### Installation Steps
+### 2. Install the ABAP packages
 
-See the [Installation Guide](/docs/installation.md)
+Install the packages with abapGit in this order:
+
+1. [yaai](https://github.com/christianjianelli/yaai) - ABAP AI tools
+2. [yaai_fc](https://github.com/christianjianelli/yaai_fc) - Function Calling Library
+3. yaai_mcp - this repository, see the [installation guide](docs/installation.md)
+
+### 3. Check the REST service
+
+In transaction `SICF`, make sure the service `/sap/yaai` is active. Then open this URL in a browser, with your own host and port, and log on with your SAP user:
+
+```text
+https://<host>:<port>/sap/yaai/domain_mcp?name=MANDT
+```
+
+If everything is in place, you see the definition of the domain `MANDT`.
+
+| Response | Likely cause |
+|---|---|
+| 401 | Wrong user or password |
+| 403 | The ICF service is not active |
+| 404 | The URL is wrong, or yaai_mcp is not installed or not active |
+
+### 4. Connect your MCP client
+
+Install the [abap-mcp-server](https://github.com/christianjianelli/abap-mcp-server#installation) on your computer, then [configure your MCP client](https://github.com/christianjianelli/abap-mcp-server#configure-your-mcp-client). Its README has instructions for GitHub Copilot for Eclipse, Claude Code and Codex.
+
+To test the connection, ask your assistant: "Read the domain `MANDT`."
+
+## Security
+
+- **Use development systems only.** Never transport these packages to a production system.
+- **Use a user with limited authorizations.** All requests run with the SAP user configured in the abap-mcp-server. Not every tool performs its own authorization check, so don't rely on the tools to restrict what that user can do.
+- **Restrict access to the service.** Anyone who can log on to `/sap/yaai` can call the endpoints directly, without an MCP client.
+- **Keep approval prompts on.** Let your MCP client ask before it runs tools that change the system, especially deletions, SQL changes and transport releases.
+
+### SQL whitelists
+
+The SQL tools don't accept raw SQL, and they can only access tables that you have whitelisted. Without a whitelist, access is denied.
+
+There is one whitelist per operation. Maintain them as selection options in transaction `STVARV`:
+
+| Operation | Selection option |
+|---|---|
+| SELECT | `YAAI_MCP_SQL_READ_WHITELIST` |
+| INSERT | `YAAI_MCP_SQL_INSERT_WHITELIST` |
+| UPDATE | `YAAI_MCP_SQL_UPDATE_WHITELIST` |
+| DELETE | `YAAI_MCP_SQL_DELETE_WHITELIST` |
+
+For example, an entry with sign `I`, option `EQ` and low value `SFLIGHT` allows the table `SFLIGHT`. For patterns, exclusions and row limits, see [SQL Tools Security](https://github.com/christianjianelli/abap-mcp-server#sql-tools-security).
+
+## Help and feedback
+
+Found a bug, have a question or want to suggest an improvement? Please open a [GitHub issue](https://github.com/christianjianelli/yaai_mcp/issues). Describe what you were trying to do and what happened instead.
+
+## License
+
+Released under the [MIT License](LICENSE). The software is provided "as is", without warranty of any kind.
