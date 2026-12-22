@@ -163,6 +163,8 @@ CLASS ycl_aai_rest_transport_mcp IMPLEMENTATION.
 
     DATA(l_description) = i_o_request->get_form_field( name = 'description' ).
 
+    DATA(l_source) = to_upper( condense( i_o_request->get_form_field( name = 'source' ) ) ).
+
     DATA(l_path_info) = i_o_request->get_header_field( name = '~path_info' ).
 
     SHIFT l_path_info LEFT BY 1 PLACES.
@@ -190,6 +192,11 @@ CLASS ycl_aai_rest_transport_mcp IMPLEMENTATION.
       WHEN 'RELEASE'.
 
         l_response = NEW ycl_aai_fc_transport_tools( )->release( i_transport_request = CONV #( l_transport_request ) ).
+
+      WHEN 'ADD_OBJECTS'.
+
+        l_response = NEW ycl_aai_fc_transport_tools( )->add_objects_to_copies( i_transport_of_copies = CONV #( l_transport_request )
+                                                                               i_source              = CONV #( l_source ) ).
 
     ENDCASE.
 
