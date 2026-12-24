@@ -13,6 +13,7 @@ Once it is set up, you can ask your assistant things like:
 - "Create a domain and a data element for the order status, with the fixed values Open, Released and Closed."
 - "What changed in program `ZORDER_REPORT` between the active version and the previous one?"
 - "Activate all objects in my transport request."
+- "Which runtime errors occurred today, and what caused the last one?"
 
 > [!WARNING]
 > These tools can change code, delete objects, modify table data and release transport requests. Use them in development systems only, and read [Security](#security) before you start.
@@ -74,15 +75,26 @@ The REST handler finds the endpoint classes by name, so they need no registratio
 | Structure | ✓ | ✓ | ✓ | ✓ | ○ | | | ✓ |
 | Database table, including technical settings | ✓ | ✓ | ✓ | ✓ | ○ | | | ✓ |
 | Table type | ✓ | ✓ | ✓ | ✓ | ○ | | | ✓ |
-| CDS view | ✓ | ✓ | ✓ | ✓ | ○ | | ○ | |
+| CDS view | ✓ | ✓ | ✓ | ✓ | ○ | | ○ | ✓ |
 
 ### Messages and transactions
 
 | Object | Read | Search | Create | Update | Delete | Translate |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Message class | ✓ | ○ | ✓ | ✓ | | |
+| Message class | ✓ | ✓ | ✓ | ✓ | | |
 | Message | ✓ | | ✓ | ✓ | ○ | ✓ |
-| Transaction (report and dialog) | ✓ | ✓ | ✓ | | ○ | ✓ |
+| Transaction (report or dialog) | ✓ | ✓ | ✓ | | ○ | ✓ |
+| Transaction (parameter or variant) | ✓ | ✓ | | | ○ | ✓ |
+
+Only transactions in the customer namespaces `Z*` and `Y*` can be created or translated. The program must exist and, for report transactions, be executable. The existence of the screen of a dialog transaction is not checked. For parameter and variant transactions, only the description and the type are shown, not the called transaction and its parameters. Object-oriented transactions are not supported.
+
+### Runtime errors
+
+| Object | Read | Search |
+|---|:-:|:-:|
+| Runtime error (short dump) | ✓ | ✓ |
+
+Shows the runtime errors of the logon client, as in transaction `ST22`: error, exception, position, error analysis, correction hints, source code extract and ABAP call stack. If an SAP program was terminated, the source code of the last customer program in the call stack is shown as well. The contents of the variables are not shown as a separate section, but the error texts can contain values.
 
 ### Activation, versions, transports and SQL
 
@@ -149,11 +161,11 @@ The object has only the field `ACTVT` (activity). It applies to all endpoints an
 |---|---|---|
 | `01` | Create | Create objects, messages and transport requests, SQL INSERT |
 | `02` | Change | Update, translate, delete and activate objects, change and release transport requests, SQL UPDATE and DELETE |
-| `03` | Display | Read and search, syntax check, version history, SQL queries |
+| `03` | Display | Read and search, syntax check, version history, runtime errors, SQL queries |
 
 Add the object to a role in transaction `PFCG`, generate the profile and assign the role to the user. Without the required activity, the endpoints return the error 403.
 
-This check does not replace the standard SAP authorizations (e.g. `S_DEVELOP` and `S_TRANSPRT`), which the user still needs.
+This check does not replace the standard SAP authorizations (e.g. `S_DEVELOP` and `S_TRANSPRT`), which the user still needs. Exception: the authorization for transaction `ST22` is not checked, so users with activity `03` can also read the runtime errors of other users.
 
 ### SQL whitelists
 
