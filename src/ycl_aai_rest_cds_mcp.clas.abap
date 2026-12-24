@@ -108,13 +108,11 @@ CLASS ycl_aai_rest_cds_mcp IMPLEMENTATION.
 
     ENDIF.
 
-    IF l_action IS INITIAL.
-
-      l_response = NEW ycl_aai_fc_cds_tools( )->read( i_name = CONV #( l_name ) ).
-
-    ENDIF.
-
     CASE l_action.
+
+      WHEN space.
+
+        l_response = NEW ycl_aai_fc_cds_tools( )->read( i_name = CONV #( l_name ) ).
 
       WHEN 'SEARCH'.
 
@@ -125,6 +123,20 @@ CLASS ycl_aai_rest_cds_mcp IMPLEMENTATION.
       WHEN 'CHECK'.
 
         l_response = NEW ycl_aai_fc_cds_tools( )->check( i_name = CONV #( l_name ) ).
+
+      WHEN 'ACTIVATE'.
+
+        l_response = NEW ycl_aai_fc_cds_tools( )->activate( i_name = CONV #( l_name ) ).
+
+      WHEN OTHERS.
+
+        i_o_response->set_status(
+          EXPORTING
+            code   = '400'
+            reason = |Unknown action { l_action }|
+        ).
+
+        RETURN.
 
     ENDCASE.
 
