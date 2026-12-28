@@ -94,12 +94,12 @@ CLASS ycl_aai_rest_abap_activate_mcp IMPLEMENTATION.
 
     DATA(l_body) = i_o_request->get_cdata( ).
 
-    /ui2/cl_json=>deserialize(
+    NEW ycl_aai_util( )->deserialize(
       EXPORTING
-        json        = l_body
-        pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-      CHANGING
-        data        = ls_request
+        i_json       = l_body
+        i_camel_case = abap_true
+      IMPORTING
+        e_data       = ls_request
     ).
 
     DATA(l_transport_request) = to_upper( condense( i_o_request->get_form_field( name = 'transport_request' ) ) ).

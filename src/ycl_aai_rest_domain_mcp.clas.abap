@@ -144,12 +144,12 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
     DATA(l_body) = i_o_request->get_cdata( ).
 
-    /ui2/cl_json=>deserialize(
+    NEW ycl_aai_util( )->deserialize(
       EXPORTING
-        json        = l_body
-        pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-      CHANGING
-        data        = ls_request
+        i_json       = l_body
+        i_camel_case = abap_true
+      IMPORTING
+        e_data       = ls_request
     ).
 
     IF ls_request IS INITIAL.
@@ -200,12 +200,12 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
       WHEN space.
 
-        /ui2/cl_json=>deserialize(
+        NEW ycl_aai_util( )->deserialize(
           EXPORTING
-            json        = l_body
-            pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-          CHANGING
-            data        = ls_request_update
+            i_json       = l_body
+            i_camel_case = abap_true
+          IMPORTING
+            e_data       = ls_request_update
         ).
 
         IF ls_request_update IS INITIAL.
@@ -218,12 +218,12 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
         ENDIF.
 
         "The generic structure contains only the fields that were sent. The other ones are kept unchanged
-        /ui2/cl_json=>deserialize(
+        NEW ycl_aai_util( )->deserialize(
           EXPORTING
-            json        = l_body
-            pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-          CHANGING
-            data        = lr_payload
+            i_json       = l_body
+            i_camel_case = abap_true
+          IMPORTING
+            e_data       = lr_payload
         ).
 
         l_response = NEW ycl_aai_fc_domain_tools( )->change(
@@ -242,12 +242,12 @@ CLASS ycl_aai_rest_domain_mcp IMPLEMENTATION.
 
       WHEN 'SET_TRANSLATION'.
 
-        /ui2/cl_json=>deserialize(
+        NEW ycl_aai_util( )->deserialize(
           EXPORTING
-            json        = l_body
-            pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-          CHANGING
-            data        = ls_request_translation
+            i_json       = l_body
+            i_camel_case = abap_true
+          IMPORTING
+            e_data       = ls_request_translation
         ).
 
         IF ls_request_translation IS INITIAL.

@@ -274,12 +274,12 @@ CLASS ycl_aai_rest_text_pool_mcp IMPLEMENTATION.
 
     DATA(l_body) = i_o_request->get_cdata( ).
 
-    /ui2/cl_json=>deserialize(
+    NEW ycl_aai_util( )->deserialize(
       EXPORTING
-        json        = l_body
-        pretty_name = /ui2/cl_json=>pretty_mode-camel_case
-      CHANGING
-        data        = r_s_request
+        i_json       = l_body
+        i_camel_case = abap_true
+      IMPORTING
+        e_data       = r_s_request
     ).
 
     r_s_request-program = to_upper( condense( r_s_request-program ) ).
